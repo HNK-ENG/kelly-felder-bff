@@ -1,0 +1,24 @@
+{
+  "name": "kelly-felder-bff",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Backend-for-frontend for the Kelly Felder storefronts: keeps the login in Redis-backed server-side sessions and gives the browser only an HttpOnly session cookie. Every /api request goes through it to the backend (FLY).",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "typecheck": "tsc",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "prettier": "^3.9.7",
+    "typescript": "~6.0.2"
+  }
+}

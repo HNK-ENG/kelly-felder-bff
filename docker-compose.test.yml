@@ -1,0 +1,56 @@
+# Test stack for the frontends' e2e runs, next to FLY's test stack (fly-test),
+# which must be up first: the BFF joins its network to reach the API.
+#   docker compose -f docker-compose.test.yml up -d --build --wait
+#   docker compose -f docker-compose.test.yml down -v
+# Its own project name, ports and a throwaway Redis, so it never touches the
+# dev stack. The BFF is on :4001 (BFF_TEST_PORT).
+
+name: kelly-felder-bff-test
+
+services:
+  redis:
+    image: redis:7-alpine
+    command:
+      [
+        'redis-server',
+        '--requirepass',
+        'test-only',
+        '--save',
+        '',
+        '--appendonly',
+        'no',
+      ]
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'test-only', '--no-auth-warning', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  bff:
+    build: .
+    environment:
+      BFF_PORT: 4000
+      REDIS_URL: redis://redis:6379
+      REDIS_PASSWORD: test-only
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8000}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:30722,http://localhost:30723,http://localhost:30724}
+    ports:
+      - '${BFF_TEST_PORT:-4001}:4000'
+    networks:
+      - default
+      - fly
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/healthz']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+networks:
+  fly:
+    name: ${FLY_NETWORK:-fly-test_default}
+    external: true
