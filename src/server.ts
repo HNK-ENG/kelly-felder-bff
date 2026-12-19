@@ -27,6 +27,8 @@ import {
 //   *      /api/**             forwarded to the backend, with the session's
 //                              token as 'Authorization: Token <token>'
 
+// Browser apps on ALLOWED_ORIGINS may call this directly (CORS, with cookies).
+
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const MAX_BODY_BYTES = 1024 * 1024
 const BACKEND_TIMEOUT_MS = 15_000
@@ -41,6 +43,7 @@ class HttpError extends Error {
 }
 
 createServer((request, response) => {
+  allowOrigin(request, response)
   handle(request, response).catch((error: unknown) => {
     if (error instanceof HttpError) {
       sendJson(response, error.status, { message: error.message })
@@ -69,6 +72,13 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     throw new HttpError(404, 'Not found.')
   }
 
+  // The browser's CORS preflight. Without the headers from allowOrigin (an
+  // unknown origin), the browser blocks the real request.
+  if (method === 'OPTIONS') {
+    response.writeHead(204).end()
+    return
+  }
+
   if (UNSAFE_METHODS.has(method) && !isAllowedOrigin(request.headers.origin)) {
     throw new HttpError(403, 'This request is not allowed from this origin.')
   }
@@ -88,6 +98,23 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 
 function isAllowedOrigin(origin: string | undefined): boolean {
   return origin !== undefined && config.allowedOrigins.has(origin)
+}
+
+function allowOrigin(request: IncomingMessage, response: ServerResponse) {
+  response.setHeader('Vary', 'Origin')
+  const { origin } = request.headers
+  if (origin === undefined || !isAllowedOrigin(origin)) return
+
+  response.setHeader('Access-Control-Allow-Origin', origin)
+  response.setHeader('Access-Control-Allow-Credentials', 'true')
+  if (request.method === 'OPTIONS') {
+    response.setHeader(
+      'Access-Control-Allow-Methods',
+      'GET, POST, PUT, PATCH, DELETE',
+    )
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    response.setHeader('Access-Control-Max-Age', '600')
+  }
 }
 
 async function logIn(request: IncomingMessage, response: ServerResponse) {
